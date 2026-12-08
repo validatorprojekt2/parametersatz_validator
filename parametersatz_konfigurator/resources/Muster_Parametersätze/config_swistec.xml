@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE xml >
+<fnn xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+  <settings id="settings" version="1.4.0">
+    <stb name="STB" version="NetzeBW">
+      <networkInterface connector="CLS">
+        <ipv4Config>
+          <fixed>
+            <address>172.24.42.11</address>
+            <netMask>255.255.255.0</netMask>
+          </fixed>
+        </ipv4Config>
+      </networkInterface>
+      <networkInterface connector="ETH1">
+        <ipv4Config>
+          <dhcp />
+        </ipv4Config>
+      </networkInterface>
+      <commProfile1 mode="hks3-socks">
+        <hks3EmtAddress>
+          <ipv6Address>2a0b:f400:100:156::a:1</ipv6Address>
+        </hks3EmtAddress>
+        <hks3EmtPort>9500</hks3EmtPort>
+        <hks3SmgwAddress>
+          <ipv4Address>172.24.42.42</ipv4Address>
+        </hks3SmgwAddress>
+        <hks3SmgwPort>1080</hks3SmgwPort>
+      </commProfile1>
+      <commProfile2 mode="hks4/5">
+        <hks45LocalPort>8102</hks45LocalPort>
+      </commProfile2>
+      <commProfileNtp mode="hks3-socks" syncCycleTime="3600">
+        <hks3EmtAddress>
+          <ipv6Address>2a0b:f400:100:156::a:1</ipv6Address>
+        </hks3EmtAddress>
+        <hks3EmtPort>9501</hks3EmtPort>
+        <hks3SmgwAddress>
+          <ipv4Address>172.24.42.42</ipv4Address>
+        </hks3SmgwAddress>
+        <hks3SmgwPort>1080</hks3SmgwPort>
+      </commProfileNtp>
+      <relayDefaultSetting s1="off" s2="off" w3="off" w4="off" />
+      <update fallbackTime="3600" />
+      <pushButtonTestEnabled>true</pushButtonTestEnabled>
+    </stb>
+    <cls>
+      <assetIdentification>CLS1</assetIdentification>
+      <description>Erzeugungsanlage Relaissteuerung</description>
+      <minimumPower>-10000</minimumPower>
+      <maximumPower>0</maximumPower>
+      <outputMapping>
+        <binaryCoding>
+          <levelCoding powerThreshold="-10000" s1="off" s2="off" w3="off" w4="unchanged" />
+          <levelCoding powerThreshold="-6000" s1="on" s2="off" w3="off" w4="unchanged" />
+          <levelCoding powerThreshold="-3000" s1="off" s2="on" w3="off" w4="unchanged" />
+          <levelCoding powerThreshold="0" s1="off" s2="off" w3="on" w4="unchanged" />
+        </binaryCoding>
+      </outputMapping>
+      <gnSchedules>
+        <reserve interval="3600" occPer="Hour">
+          <ValASG>-10000</ValASG>
+        </reserve>
+      </gnSchedules>
+      <connectionTimeout>600</connectionTimeout>
+    </cls>
+    <cls>
+      <assetIdentification>CLS2</assetIdentification>
+      <description>Verbrauchsanlage Relaissteuerung</description>
+      <minimumPower>0</minimumPower>
+      <maximumPower>10000</maximumPower>
+      <outputMapping>
+        <binaryCoding>
+          <levelCoding powerThreshold="10000" s1="unchanged" s2="unchanged" w3="unchanged" w4="off" />
+          <levelCoding powerThreshold="4200" s1="unchanged" s2="unchanged" w3="unchanged" w4="on" />
+        </binaryCoding>
+      </outputMapping>
+      <loSchedules>
+        <reserve interval="3600" occPer="Hour">
+          <ValASG>10000</ValASG>
+        </reserve>
+      </loSchedules>
+      <connectionTimeout>601</connectionTimeout>
+    </cls>
+    <vendorSpecific vendor="SWI">
+      <networkExtensions encrypted="false" nativeNtp="false" />
+    </vendorSpecific>
+  </settings>
+  <ds:Signature>
+    <ds:SignedInfo>
+      <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" />
+      <ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256" />
+      <ds:Reference URI="">
+        <ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" />
+        <ds:DigestValue />
+      </ds:Reference>
+    </ds:SignedInfo>
+    <ds:SignatureValue />
+  </ds:Signature>
+</fnn>

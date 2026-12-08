@@ -1,0 +1,956 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" elementFormDefault="qualified">
+  <xs:import namespace="http://www.w3.org/2000/09/xmldsig#" schemaLocation="xmldsig-core-schema.xsd"/>
+
+  <xs:annotation>
+    <xs:documentation>
+      Version 1.4, passend zu Lastenheft 1.4, icd Datei v. 1.4
+      
+      Version 1.4 todo:
+        configuration digital interfaces KNX ProtoCol
+        ...
+        
+      2020-10-20 HS, Swistec:
+        fixed error in ClsParameterSetType, 'all' replaced by 'choice'
+        cardinalities defined by elements themself.
+
+      2020-10-21 HS, Swistec:
+        fixed minor validation problems:
+        replaced sequence with choice on some occasions
+        choice aggregation augmented with min/max occurrence
+
+      2020-10-22 HS, Swistec:
+        removed xmlns = "..." and targetNamespace = "... " from header.
+        entries are not necessary and generating some confusion in the related config.xml files.
+        syncCycleTime now includes border values 60/86400.
+
+      2023-03-07 HS, Swistec:
+        moved digital interface descriptions into cls element,
+        extended digital interface part, and added general documentation
+      
+      2023-07-06 HS, Swistec
+        levelCoding attributes s1, s2, w3, w4 addressing the relays are made optional.
+        If omitted, the defaut value is 'unchanged'"
+        change revoked on 2023-07-18
+
+      2023-12-12 UAG 61850
+    	Anpassung an neues Lastenheft
+    	Parameterierung digitale Schnittstellen,
+    	Doppelung von Softstart, Reserve
+    	verschiedene Vereinfachungen
+
+    		---- ACHTUNG ----
+    	Verlust der Rückwärtskompatibilität
+    		---- ACHTUNG ----
+	      
+      2024-01-15 HS, Swistec
+        CommProfileType und CommProfileTypeNtp angepasst an Anforderungen aus BSI 03109-5.
+        HKS-3 Verbindungen laufen nun im Mode direkt, socks5 oder sni,
+        ebenso NTP Verbindungen, aber kein HKS-4/5
+
+	
+    </xs:documentation>
+  </xs:annotation>
+  
+  <xs:element name="fnn">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="settings" type="SettingsType"/>
+        <xs:element ref="ds:Signature" minOccurs="1" maxOccurs="4"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  
+  <xs:complexType name="SettingsType">
+    <xs:sequence>
+      <xs:element name="stb" type="StbParameterSetType" maxOccurs="1" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Defines the parameters for the STB logical device
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <xs:element name="cls" type="ClsParameterSetType" minOccurs="1" maxOccurs="4">
+        <xs:annotation>
+          <xs:documentation>
+            Defines the parameters for the CLSi logical device (i=1..4)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <xs:element name="vendorSpecific" type="VendorSpecificType" maxOccurs="unbounded" minOccurs="0">
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="version" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          Versioning Schema in relation to Lastenheft version
+          1st digit/major version number: backward compatibility provided.
+          Older configuration files are interpreted '.'
+          2nd digit: schema version A.n can be processed
+          by Steuerbox version A.m, m>n
+          3rd digit: counts bug fixing releases etc.
+          Example:
+          version="1.20" expresses compatiility
+          to Lastenheft versions 1.0x, 1.1x, and 1.2x (x an arbitrary
+          number). Compatibility to 1.3x is not guaranteed.
+          If a schema file X is compatible to a Lastenheft version, firmware
+          implementing this Lastenheft version is able to process any
+          parameter file according to schema X.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="\d+\.\d+\.\d+"></xs:pattern>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="OutputMappingType">
+    <xs:annotation>
+      <xs:documentation>
+	Defines interface characteristics and
+	objects for a class of digital interfaces.
+	Preliminary
+        specification incudes EEBus only.
+        Extending this to other
+        digital
+        interfaces, such as KNX or modbus will
+        probably extend
+        this specification.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:choice>
+      <xs:element name="fixedCoding" type="FixedCodingType">
+        <xs:annotation>
+          <xs:documentation>
+            Table of relay settings with exactly one
+            relay 'on' for each threshold setting
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="binaryCoding" type="BinaryCodingType">
+        <xs:annotation>
+          <xs:documentation>
+            Table setting relay combinations (mixed
+            'on'/'off') for each power threshold
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="eebus" type="EebusProfileType" maxOccurs="1" minOccurs="1">
+      </xs:element>
+      <xs:element name="knx" type="KnxProfileType" maxOccurs="1" minOccurs="1">
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="ClsParameterSetType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        2020-10-20
+        changed
+        element cardinality from 'all' to 'choice'.
+        7.4.2 Tabelle 9
+        2019-05-16 changed min/max power to simple ints,
+        unit/multiplier is taken
+        from default SIUnit and
+        defaultMultiplier resp. 2019-05-24 removed
+        configuration of
+        general schedules from schema (lesson learnt
+        from telko uag61850
+        today)
+      </xs:documentation>
+    </xs:annotation>
+    <xs:all minOccurs="1" maxOccurs="1">
+      <xs:element name="assetIdentification" type="xs:string" maxOccurs="1" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Identification of the controlled physical
+            device,
+            e.g. a heater, PV equipment, etc. nextVersion: move
+            this to an attribute of ClsParameterSetType
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="description" type="xs:string" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            Description of the
+            physical equipment controlled
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="minimumPower" type="xs:int" maxOccurs="1" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Minimal amount of power emittable by the
+            controlled device (gt 0 emitted power, lt 0
+            consumed power)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="maximumPower" type="xs:int" maxOccurs="1" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Maximal amount of power emittable by the
+            controlled device (gt 0 emitted power, lt 0
+            consumed power)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="outputMapping" type="OutputMappingType">
+        <xs:annotation>
+          <xs:documentation>
+            Setting determining wether the CLS device is controlled by a relay mapping (fixed or binary),
+            or by a digital interface
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="loSchedules" type="SchedulesType" minOccurs="0" maxOccurs="1">
+        <xs:annotation>
+          <xs:documentation>Schedules limiting power consumption</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="gnSchedules" type="SchedulesType" minOccurs="0" maxOccurs="1">
+        <xs:annotation>
+          <xs:documentation>Schedules limiting power production</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="connectionTimeout" maxOccurs="1" minOccurs="1" >
+        <xs:annotation>
+          <xs:documentation>
+            Interval for which the network connection maybe lost
+            without the CLS noticing. After that time the cls may
+            enable its schedule for lost communication. nextVersion:
+            move this to an attribute of ClsParameterSetType
+          </xs:documentation>
+        </xs:annotation>
+        <xs:simpleType>
+          <xs:restriction base="xs:nonNegativeInteger">
+            <xs:minInclusive value="60"></xs:minInclusive>
+            <xs:maxInclusive value="86400"></xs:maxInclusive>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+    </xs:all>
+
+  </xs:complexType>
+
+  <xs:complexType name="LevelCodingType">
+    <xs:annotation>
+      <xs:documentation>
+        Defines the association between an output value
+        ('powerThreshold') and a combinations of relay settings ('pos').
+        next version: take pos attributes one level higher
+      </xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="s1" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="s2" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="w3" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="w4" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="powerThreshold" type="xs:int" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          value threshold from which on upwards the
+          denoted position is taken
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="AddressIdentifierType">
+    <xs:choice>
+      <xs:element name="ipv4Address" type="Ipv4AddressType"/>
+      <xs:element name="ipv6Address" type="Ipv6AddressType"/>
+      <xs:element name="URIAddress" type="xs:anyURI"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  <xs:simpleType name="Ipv4AddressType">
+    <xs:annotation>
+      <xs:documentation>
+        An IPv4 address in "dotted decimal" notation as used extensively in
+        https://datatracker.ietf.org/doc/html/rfc1166
+        ex: "127.0.0.1"
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"></xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="Ipv6AddressType">
+    <xs:annotation>
+      <xs:documentation>
+        An IPv6 network address as defined in
+        https://datatracker.ietf.org/doc/html/rfc4291#section-2.2
+        ex: "2001:db8:3333:4444:5555:6666:7777:8888"
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"></xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="PortType">
+    <xs:annotation>
+      <xs:documentation xml:lang="de">
+        Portnummer zwischen 1-65535.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:positiveInteger">
+      <xs:maxInclusive value="65535" />
+      <xs:minInclusive value="1"></xs:minInclusive>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="OccPerType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Hour" />
+      <xs:enumeration value="Day" />
+      <xs:enumeration value="Week" />
+      <xs:enumeration value="Second"></xs:enumeration>
+      <xs:enumeration value="Minute"></xs:enumeration>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:complexType name="SoftstartStepType">
+    <xs:annotation>
+      <xs:documentation>define a single step of the softstart.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="index" type="SoftstartIndexType" use="required">
+      <xs:annotation>
+        <xs:documentation>position of the step</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="powerThreshold" type="xs:int" use="required">
+      <xs:annotation>
+        <xs:documentation>Output (Input) power of the step (in %)
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="duration" use="required">
+      <xs:annotation>
+        <xs:documentation>duration of the step</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:nonNegativeInteger">
+          <xs:minInclusive value="0"></xs:minInclusive>
+          <xs:maxInclusive value="1800"></xs:maxInclusive>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:simpleType name="SoftstartIndexType">
+    <xs:annotation>
+      <xs:documentation>
+        for enumerating the sofstart sequence
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:int">
+      <xs:minInclusive value="1"></xs:minInclusive>
+      <xs:maxInclusive value="4"></xs:maxInclusive>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="RelayPosType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="unchanged"></xs:enumeration>
+      <xs:enumeration value="on"></xs:enumeration>
+      <xs:enumeration value="off"></xs:enumeration>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:complexType name="Ipv4ConfigType">
+    <xs:choice>
+      <xs:element name="dhcp">
+        <xs:annotation>
+          <xs:documentation>If present, use dhcp to set device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="zeroconf">
+        <xs:annotation>
+          <xs:documentation>If present, use zeroconf to set device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="fixed" type="Ipv4FixedAddressType">
+        <xs:annotation>
+          <xs:documentation>Manually assigned device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+  
+  <xs:complexType name="Ipv6ConfigType">
+    <xs:choice>
+      <xs:element name="dhcp">
+        <xs:annotation>
+          <xs:documentation>If present, use dhcp to set device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="autoconf">
+        <xs:annotation>
+          <xs:documentation>If present, use autoconf to set device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="fixed" type="Ipv6FixedAddressType">
+        <xs:annotation>
+          <xs:documentation>Manually assigned device address</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+  
+  <xs:complexType name="Ipv4FixedAddressType">
+    <xs:all>
+      <xs:element name="address" type="Ipv4AddressType"></xs:element>
+      <xs:element name="netMask" type="xs:string">
+        <xs:annotation>
+          <xs:documentation>
+            Netmask in CIDR notation as specified by
+            https://datatracker.ietf.org/doc/html/rfc4632
+            ex: "/24" 
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+  
+  <xs:complexType name="Ipv6FixedAddressType">
+    <xs:all>
+      <xs:element name="address" type="Ipv6AddressType"></xs:element>
+      <xs:element name="subnetPrefix" type="xs:string">
+        <xs:annotation>
+          <xs:documentation>
+            Subnet prefix in CIDR notation as specified by
+            https://datatracker.ietf.org/doc/html/rfc4632
+            ex: "/24" 
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+  
+  <xs:complexType name="NetworkInterfaceType">
+    <xs:annotation>
+      <xs:documentation>
+        definition of the network interface.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:all>
+      <xs:annotation>
+        <xs:documentation>
+          Set cascadeSwitch OR ipv4Config OR ipv6Config OR (ipv4Convig AND ipv6Config)
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ipv4Config" type="Ipv4ConfigType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            IPv4 network configuration
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="ipv6Config" type="Ipv6ConfigType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            IPv6 network configuration
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="cascadeSwitch" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            If present, use this ethernet port for cascading
+          </xs:documentation>
+        </xs:annotation>
+        <xs:simpleType>
+          <xs:annotation>
+            <xs:documentation>carried on for backward compatibility</xs:documentation>
+          </xs:annotation>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="off"></xs:enumeration>
+            <xs:enumeration value="on"></xs:enumeration>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+    </xs:all>
+    <xs:attribute name="connector" type="NetworkNameType" use="required">
+      <xs:annotation>
+        <xs:documentation>@connector must be unique among all networkInterface elements</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="StbParameterSetType">
+    <xs:sequence>
+      <xs:element name="networkInterface" type="NetworkInterfaceType" maxOccurs="9" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Define network interface for a given Ethernet port by setting IPv4 and/or IPv6 configuration.
+            Alternatively, use this port for cascading.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="commProfile1" type="CommProfileType" maxOccurs="1" minOccurs="1">
+      </xs:element>
+      <xs:element name="commProfile2" type="CommProfileType" maxOccurs="1" minOccurs="0">
+      </xs:element>
+      <xs:element name="commProfileNtp" type="CommProfileNtpType" maxOccurs="1" minOccurs="1">
+      </xs:element>
+      <xs:element name="relayDefaultSetting" type="RelaySettingType" maxOccurs="1" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+	    Relay default position is the position that a
+            relay takes on at power loss
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="update" type="UpdateType" maxOccurs="1" minOccurs="1">
+      </xs:element>
+      <xs:element name="pushButtonTestEnabled" type="xs:boolean" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            If present, enable testing by pushbutton
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="name" type="StbNameType"></xs:attribute>
+    <xs:attribute name="version" type="xs:string" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          Steuerbox Parameter version This was moved from
+          ClsParameterSetType to StbSetParameterType because this
+          value is stored in LD/LLN0.NamPlt for each logical device LD.
+          UAG61850 decided to habe one "physical" STB/LLN0.NamPlt (in
+          STB) an let all other CLSx/LLN0.NamPlt be references to this
+          one. It makes sense to place "version" in the
+          StbSetParameterType instead of ClsParameterSetType
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="CommProfileType">
+    <xs:annotation>
+      <xs:documentation>
+        2019-05-22 changed element multiplicities to optional, hks3 and
+        hks4/5 have different needs.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:all>
+      <xs:element name="hks45LocalPort" type="PortType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            Port to listen for hks4/5 connections initiated by SMGw
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3EmtAddress" type="AddressIdentifierType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            SOCKS5 destination address
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3EmtPort" type="PortType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>SOCKS5 destination port</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3SmgwAddress" type="AddressIdentifierType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            SOCKS5 porxoy address (SMGw)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3SmgwPort" type="PortType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>SOCKS5 proxy port (SMGw)</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+    <xs:attribute name="mode" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          specify which communication protocol is to be employed.
+          hks4/5		listen on specified port for incloming connection requests
+          hks3-socks	use 'taditional' SOCKS-5 protocol
+          hks3-sni		connection via HKS3 Server Name Indication
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="hks3-socks"></xs:enumeration>
+          <xs:enumeration value="hks3-sni"></xs:enumeration>
+          <xs:enumeration value="hks4/5"></xs:enumeration>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="CommProfileNtpType">
+    <xs:annotation>
+      <xs:documentation>
+        communication protocol description for ntp service
+	
+        2019-07-02 restricted attribute values "mode" to hks3 (removed
+        hks3, hks5), according to table 7, LH 1.1
+      </xs:documentation>
+    </xs:annotation>
+    <xs:all>
+      <xs:element name="hks3EmtAddress" type="AddressIdentifierType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>address of teh ntp server</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3EmtPort" type="PortType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>port of the ntp server</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3SmgwAddress" type="AddressIdentifierType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            SOCKS5 proxy address (this is the SMGw's address, of course)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="hks3SmgwPort" type="PortType" maxOccurs="1" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            SOCKS5 proxy port (this is an SMGw's port, of course)
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+    <xs:attribute name="mode" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="hks3-sni"></xs:enumeration>
+          <xs:enumeration value="hks3-socks"></xs:enumeration>
+          <xs:enumeration value="ntp-tls-cli"></xs:enumeration>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="syncCycleTime" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          time (in seconds) between synchronization attempts
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="60"></xs:minInclusive>
+          <xs:maxInclusive value="86400"></xs:maxInclusive>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:simpleType name="StbNameType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="STB"></xs:enumeration>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:complexType name="ReserveType">
+    <xs:annotation>
+      <xs:documentation>
+        Define behaviour of the system reserve schedule
+        The system reserve schedule is ALWAYS running
+        from the start of the Steuerbox. It has the
+        lowest of all schedule priorities. In contrast
+        to the common iec61850 schedules the system
+        reserve schedule has no starting points.
+        Its behaviour is defined by a sequence of
+        intervals set to a distinct output value. The
+        length of the intervals is defined by a
+        multiple of seconds/minutes/hours/days/weeks
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="ValASG" type="xs:int" maxOccurs="100" minOccurs="1">
+        <xs:annotation>
+          <xs:documentation>some output value</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="occPer" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          Not Month/Year because of their variable length
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="OccPerType">
+          <xs:enumeration value="Second"></xs:enumeration>
+          <xs:enumeration value="Minute"></xs:enumeration>
+          <xs:enumeration value="Hour"></xs:enumeration>
+          <xs:enumeration value="Day"></xs:enumeration>
+          <xs:enumeration value="Week"></xs:enumeration>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="interval" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          Interval for each of the sequence's value (in units of 'occPer')
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="1"></xs:minInclusive>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="RelaySettingType">
+    <xs:annotation>
+      <xs:documentation>
+	A relay setting consists of all 4 relay
+	positions,
+	defined as
+        off: default position (position B)
+        on: activated position (position A)
+        unchanged: position of the relay
+        is not affected
+      </xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="s1" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="s2" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="w3" type="RelayPosType" use="required"></xs:attribute>
+    <xs:attribute name="w4" type="RelayPosType" use="required"></xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="UpdateType">
+    <xs:annotation>
+      <xs:documentation>Defines update specifications</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="fallbackTime" use="required">
+      <xs:annotation>
+        <xs:documentation>
+          Amount of time in seconds, after which an update shall fall back,
+          unless confirmed. Setting this to zero means the update is automatically
+          confirmed after succesful installation
+        </xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="0"></xs:minInclusive>
+          <xs:maxInclusive value="86400"></xs:maxInclusive>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="BinaryCodingType">
+    <xs:annotation>
+      <xs:documentation>
+	associates a power threshold with a combination
+	of relay positions.
+	For a cls usinf k relays the number of
+        combinations is at most 2^k
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="levelCoding" type="LevelCodingType" minOccurs="2" maxOccurs="16">
+        <xs:annotation>
+          <xs:documentation>
+	    a single combination of relay positions for a distinct output value
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  <xs:complexType name="FixedCodingType">
+    <xs:annotation>
+      <xs:documentation>
+	Fixed coding defines a special association of
+	values and relay positions.
+        In a fixed condig, each one of the
+        level
+        codings has exactly one relay
+        in position 'on'.
+        For some CLS
+        device
+        controlling n (=2..4) releays, the complete fixed
+        coding
+        table has
+        exactly n elements (of levelCoding).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="levelCoding" type="LevelCodingType" minOccurs="2" maxOccurs="4">
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  <xs:complexType name="IpAddressType">
+    <xs:annotation>
+      <xs:documentation>
+	2020-06-30 changed sequence into choice for ipv4
+	vs. ipv6 address, because only one can be selected
+      </xs:documentation>
+    </xs:annotation>
+    <xs:choice>
+      <xs:element name="ipv4Address" type="Ipv4AddressType"></xs:element>
+      <xs:element name="ipv6Address" type="Ipv6AddressType"></xs:element>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="VendorSpecificType">
+    <xs:sequence>
+      <xs:any minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="vendor" type="vendorType"></xs:attribute>
+  </xs:complexType>
+  
+  <xs:simpleType name="vendorType">
+    <xs:restriction base="xs:string">
+      <xs:length value="3"></xs:length>
+      <xs:pattern value="[A-Z]{3}"></xs:pattern>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="NetworkNameType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="(CLS)|(ETH[1-9])"></xs:pattern>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="LppType">
+    <xs:attribute name="failsafeLim" type="xs:int" use="required">
+      <xs:annotation>
+        <xs:documentation>Initial limit for power fed into the network from generators or
+        energy storage devices.
+        All values as W.
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="LpcType">
+    <xs:attribute name="failsafeLim" type="xs:int" use="required">
+      <xs:annotation>
+        <xs:documentation>Initial imit for power consumption from the network applicable for
+        consumers and energy storage devices.
+        All values as W
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="UseCasesType">
+    <xs:all>
+      <xs:element name="lpc" type="LpcType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            If present, enable use case "LPC"
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="lpp" type="LppType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            If present, enable use case "LPP"
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+  
+  <xs:complexType name="EebusProfileType">
+    <xs:annotation>
+      <xs:documentation>Provide  connection for a locals eebus device</xs:documentation>
+    </xs:annotation>
+    <xs:all>
+      <xs:element name="useCases" type="UseCasesType">
+        <xs:annotation>
+          <xs:documentation>A set of enabled use cases</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="ski1" maxOccurs="1" minOccurs="1" type="SkiType">
+        <xs:annotation>
+          <xs:documentation>
+            Reference used to find a controlled eebus device in the
+            local network using MDNS
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="ski2" type="SkiType" maxOccurs="1" minOccurs="0">
+      </xs:element>
+      <xs:element name="ski3" type="SkiType" maxOccurs="1" minOccurs="0">
+      </xs:element>
+      <xs:element name="failsafeDuration">
+        <xs:annotation>
+          <xs:documentation>
+            The controlled device initially accepts imposed maxPload/maxPGen for
+            this time (in seconds)
+          </xs:documentation>
+        </xs:annotation>
+        <xs:simpleType>
+          <xs:restriction base="xs:int">
+            <xs:minInclusive value="7200"></xs:minInclusive>
+            <xs:maxInclusive value="86400"></xs:maxInclusive>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+    </xs:all>
+    <xs:attribute name="connector" type="NetworkNameType" use="required"></xs:attribute>
+    <xs:attribute name="name" use="required">
+      <xs:annotation>
+        <xs:documentation>used for reference to this eebus communications profile. MUST be unique with respect to this Steuerbox.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="eebus[0-9]?"></xs:pattern>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  
+  <xs:complexType name="KnxProfileType">
+    <xs:sequence>
+      <xs:any minOccurs="0" />
+    </xs:sequence>
+    <xs:attribute name="connector" type="NetworkNameType" use="required"></xs:attribute>
+  </xs:complexType>
+  
+  <xs:simpleType name="SkiType">
+    <xs:annotation>
+      <xs:documentation>
+	40 byte hexadecimal digits representing the 160 bit SKI value
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:length value="40"></xs:length>
+      <xs:pattern value="[0-9a-fA-F]{40}"></xs:pattern>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="SoftstartType">
+    <xs:sequence>
+      <xs:element name="softstartStep" type="SoftstartStepType" minOccurs="1" maxOccurs="4"></xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  <xs:complexType name="SchedulesType">
+    <xs:all>
+      <xs:element name="reserve" type="ReserveType" maxOccurs="1">
+        <xs:annotation>
+          <xs:documentation>Settings of SyRe_FSCH01001</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="softstart" type="SoftstartType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>Settings of SySo_FSCH11001-4</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+  
+</xs:schema>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fnn xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+	<settings id="settings" version="1.4.0">
+		<stb version="NetzeBW" name="STB">
+			<networkInterface connector="CLS">
+				<ipv4Config>
+					<fixed>
+						<address>172.24.42.11</address>
+						<netMask>255.255.255.0</netMask>
+					</fixed>
+				</ipv4Config>
+			</networkInterface>
+			<networkInterface connector="ETH1">
+				<ipv4Config>
+					<dhcp/>
+				</ipv4Config>
+			</networkInterface>
+			<commProfile1 mode="hks3-socks">
+				<hks3EmtAddress>
+					<ipv4Address>10.107.101.11</ipv4Address>
+				</hks3EmtAddress>
+				<hks3EmtPort>9500</hks3EmtPort>
+				<hks3SmgwAddress>
+					<ipv4Address>172.24.42.42</ipv4Address>
+				</hks3SmgwAddress>
+				<hks3SmgwPort>1080</hks3SmgwPort>
+			</commProfile1>
+			<commProfile2 mode="hks4/5">
+				<hks45LocalPort>8102</hks45LocalPort>
+			</commProfile2>
+			<commProfileNtp mode="hks3-socks" syncCycleTime="3600">
+				<hks3EmtAddress>
+					<ipv4Address>10.107.101.11</ipv4Address>
+				</hks3EmtAddress>
+				<hks3EmtPort>9501</hks3EmtPort>
+				<hks3SmgwAddress>
+					<ipv4Address>172.24.42.42</ipv4Address>
+				</hks3SmgwAddress>
+				<hks3SmgwPort>1080</hks3SmgwPort>
+			</commProfileNtp>
+			<relayDefaultSetting s1="off" s2="off" w3="off" w4="off"/>
+			<update fallbackTime="3600"/>
+			<pushButtonTestEnabled>true</pushButtonTestEnabled>
+		</stb>
+		<cls>
+			<description>Erzeugungsanlage Relaissteuerung</description>
+			<assetIdentification>CLS1</assetIdentification>
+			<minimumPower>-100000</minimumPower>
+			<maximumPower>0</maximumPower>
+			<outputMapping>
+				<binaryCoding>
+					<levelCoding s1="off" s2="off" w3="off" w4="unchanged" powerThreshold="-100000"/>
+					<levelCoding s1="on" s2="off" w3="off" w4="unchanged" powerThreshold="-60000"/>
+					<levelCoding s1="off" s2="on" w3="off" w4="unchanged" powerThreshold="-30000"/>
+					<levelCoding s1="off" s2="off" w3="on" w4="unchanged" powerThreshold="0"/>
+				</binaryCoding>
+			</outputMapping>
+			<gnSchedules>
+				<reserve occPer="Hour" interval="3600">
+					<ValASG>-100000</ValASG>
+				</reserve>
+			</gnSchedules>
+			<connectionTimeout>600</connectionTimeout>
+		</cls>
+		<cls>
+			<description>Verbrauchsanlage Relaissteuerung</description>
+			<assetIdentification>CLS2</assetIdentification>
+			<minimumPower>4200</minimumPower>
+			<maximumPower>10000</maximumPower>
+			<outputMapping>
+				<binaryCoding>
+					<levelCoding s1="unchanged" s2="unchanged" w3="unchanged" w4="off" powerThreshold="10000"/>
+					<levelCoding s1="unchanged" s2="unchanged" w3="unchanged" w4="on" powerThreshold="4200"/>
+				</binaryCoding>
+			</outputMapping>
+			<loSchedules>
+				<reserve occPer="Hour" interval="3600">
+					<ValASG>10000</ValASG>
+				</reserve>
+			</loSchedules>
+			<connectionTimeout>600</connectionTimeout>
+		</cls>
+	</settings>
+</fnn>
